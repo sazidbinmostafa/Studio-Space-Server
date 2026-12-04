@@ -1,7 +1,7 @@
 import express from "express"
 import cors from "cors"
 import "dotenv/config"
-import { MongoClient} from "mongodb"
+import { MongoClient, ObjectId} from "mongodb"
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -42,7 +42,12 @@ app.post("/studios", async (req, res)=>{
     const result = await studios.insertOne(newStudio);
     res.send(result);
 })
-
+// Get a studio by ID \\
+app.get("/studios/:id", async(req, res)=>{
+    const {id} = req.params;
+    const result = await studios.findOne({_id: new ObjectId(id)})
+    res.json(result);
+})
 
 // App listen \\
 app.listen(PORT, ()=>{
