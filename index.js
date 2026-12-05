@@ -1,7 +1,7 @@
 import express from "express"
 import cors from "cors"
 import "dotenv/config"
-import { MongoClient, ObjectId} from "mongodb"
+import { MongoClient, ObjectId } from "mongodb"
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -13,43 +13,104 @@ app.use(express.json());
 // MongoDB Connection \\
 const client = new MongoClient(process.env.MongoDB_URI);
 
-export async function connectToMongoDB(){
-    try{
+export async function connectToMongoDB() {
+    try {
         await client.connect();
-        return client; 
-        console.log("Connected to MongoDB");
+        return client;
     } catch (error) {
         console.error("Error connecting to MongoDB:", error);
+        throw error;
     }
 }
 
 const connectedClient = await connectToMongoDB();
 const db = connectedClient.db("StudioSpace");
 const studios = db.collection("studios");
+const bookings = db.collection("bookings");
 
-app.get("/", (req, res)=>{
+await bookings.createIndex(
+    {
+        "booker.email": 1,
+        studioId: 1,
+    },
+    {
+        unique: true,
+    }
+);
+
+app.get("/", (req, res) => {
     res.send("Hello World")
 })
 // Get all studios \\
-app.get("/studios", async (req, res)=>{
+app.get("/studios", async (req, res) => {
     const cursor = await studios.find({});
     const results = await cursor.toArray();
     res.json(results);
 })
 // POST a new studio \\
-app.post("/studios", async (req, res)=>{
+app.post("/studios", async (req, res) => {
     const newStudio = req.body;
     const result = await studios.insertOne(newStudio);
     res.send(result);
 })
 // Get a studio by ID \\
-app.get("/studios/:id", async(req, res)=>{
-    const {id} = req.params;
-    const result = await studios.findOne({_id: new ObjectId(id)})
+app.get("/studios/:id", async (req, res) => {
+    const { id } = req.params;
+    const result = await studios.findOne({ _id: new ObjectId(id) })
     res.json(result);
 })
 
+// Book A Studio \\
+
+app.post("/bookings", async (req, res) => {
+    try {
+        const { newBookingStudio } = req.body;
+
+        const { studioId, booker } = newBookingStudio;
+
+        // Check whether this user has already booked this studio
+        const existingBooking = await bookings.findOne({
+            studioId: new ObjectId(studioId),
+            "booker.email": booker?.email
+        });
+
+        if (existingBooking) {
+            return res.status(409).send({
+                message: "You have already booked this studio!"
+            });
+        }
+
+        const newBooking = {
+            ...newBookingStudio,
+            studioId: new ObjectId(studioId),
+            status: "Pending",
+        };
+
+        const result = await bookings.insertOne(newBooking);
+
+        res.status(201).send({
+            success: true,
+            message: "Studio booked successfully!",
+            insertedId: result.insertedId
+        });
+
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).send({
+                message: "You have already booked this studio!"
+            });
+        }
+
+        console.error("Booking Error:", error);
+
+        res.status(500).send({
+            message: "Failed to create booking."
+        });
+    }
+});
+
+
 // App listen \\
-app.listen(PORT, ()=>{
+app.listen(PORT, () => {
     console.log(`Server is running on port ${PORT}`)
 })
