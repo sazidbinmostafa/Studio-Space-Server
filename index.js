@@ -60,8 +60,27 @@ app.get("/studios/:id", async (req, res) => {
     res.json(result);
 })
 
-// Book A Studio \\
 
+// Get bookings by user email \\
+app.get("/bookings/my-bookings", async (req, res) => {
+    try {
+        const { email } = req.query;
+
+        const result = await bookings
+            .find({ "booker.email": email })
+            .sort({ createdAt: -1 })
+            .toArray();
+
+        res.send(result);
+
+    } catch (error) {
+        console.error("Fetch Bookings Error:", error);
+
+        res.send({message: "Failed to fetch bookings."});
+    }
+});
+
+// Book A Studio \\
 app.post("/bookings", async (req, res) => {
     try {
         const { newBookingStudio } = req.body;
