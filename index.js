@@ -2,6 +2,7 @@ import express from "express"
 import cors from "cors"
 import "dotenv/config"
 import { MongoClient, ObjectId } from "mongodb"
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -9,6 +10,25 @@ const PORT = process.env.PORT || 5000;
 // Middleware \\
 app.use(cors());
 app.use(express.json());
+const verifyToken = async (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    if(!authHeader){
+        return res.status(401).send({message: "Unauthorized Access!"})
+    }
+    const token = authHeader.split(" ")[1];
+    if(!token){
+        return res.status(401).send({message: "Unauthorized Access!"})
+    }
+    const JWKS = createRemoteJWKSet(new URL("http://localhost:3000/api/auth/jwks"))
+
+    try{
+        const {payload} = await jwtVerify(token, JWKS)
+        next()
+    }
+    catch(error){
+        res.status(401).send({message: "Unauthorized Access!"})
+    }
+}
 
 // MongoDB Connection \\
 const client = new MongoClient(process.env.MongoDB_URI);
@@ -43,12 +63,23 @@ app.get("/", (req, res) => {
 })
 // Get all studios \\
 app.get("/studios", async (req, res) => {
-    const cursor = await studios.find({});
-    const results = await cursor.toArray();
-    res.json(results);
-})
+    try {
+        const { category } = req.query;
+
+        const filter = category
+            ? { category: category }
+            : {};
+
+        const allStudios = await studios.find(filter).toArray();
+
+        res.send(allStudios)
+
+    } catch (error) {
+        res.send(error.message)
+    }
+});
 // POST a new studio \\
-app.post("/studios", async (req, res) => {
+app.post("/studios", verifyToken, async (req, res) => {
     const newStudio = req.body;
     const result = await studios.insertOne(newStudio);
     res.send(result);
@@ -56,7 +87,7 @@ app.post("/studios", async (req, res) => {
 
 
 // Get bookings by user email \\
-app.get("/bookings/my-bookings", async (req, res) => {
+app.get("/bookings/my-bookings", verifyToken, async (req, res) => {
     try {
         const { email } = req.query;
 
@@ -75,7 +106,7 @@ app.get("/bookings/my-bookings", async (req, res) => {
 });
 
 // Get user listed studios
-app.get("/studios/my-studios", async (req, res) => {
+app.get("/studios/my-studios", verifyToken, async (req, res) => {
     try {
         const { email } = req.query;
 
@@ -105,14 +136,14 @@ app.get("/studios/my-studios", async (req, res) => {
 });
 
 // Get a studio by ID \\
-app.get("/studios/:id", async (req, res) => {
+app.get("/studios/:id", verifyToken, async (req, res) => {
     const { id } = req.params;
     const result = await studios.findOne({ _id: new ObjectId(id) })
     res.json(result);
 })
 
 // Update a studio \\
-app.patch("/studios/:id", async (req, res) => {
+app.patch("/studios/:id", verifyToken, async (req, res) => {
     try {
         const { id } = req.params;
         const { email } = req.body;
@@ -164,7 +195,7 @@ app.patch("/studios/:id", async (req, res) => {
 });
 
 // Delete A Studio
-app.delete("/studios/:id", async (req, res) => {
+app.delete("/studios/:id", verifyToken, async (req, res) => {
     try {
         const { id } = req.params;
         const { email } = req.body;
@@ -192,7 +223,7 @@ app.delete("/studios/:id", async (req, res) => {
 });
 
 // Book A Studio \\
-app.post("/bookings", async (req, res) => {
+app.post("/bookings", verifyToken, async (req, res) => {
     try {
         const { newBookingStudio } = req.body;
 
@@ -240,7 +271,7 @@ app.post("/bookings", async (req, res) => {
 });
 
 // Cancel a Booking \\
-app.patch("/bookings/:id/cancel", async (req, res) => {
+app.patch("/bookings/:id/cancel", verifyToken, async (req, res) => {
     try {
         const { id } = req.params;
         const { email } = req.body;
@@ -278,5 +309,6 @@ app.patch("/bookings/:id/cancel", async (req, res) => {
         });
     }
 });
+
 
 export default app;
