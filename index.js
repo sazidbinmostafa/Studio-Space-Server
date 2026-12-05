@@ -111,6 +111,60 @@ app.get("/studios/:id", async (req, res) => {
     res.json(result);
 })
 
+// Update a studio \\
+app.patch("/studios/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { email } = req.body;
+
+        if (!ObjectId.isValid(id)) {
+            return res.status(400).send({
+                message: "Invalid studio ID."
+            });
+        }
+
+        const updatedData = {
+            title: req.body.title,
+            category: req.body.category,
+            hourlyRate: req.body.hourlyRate,
+            securityDeposit: req.body.securityDeposit,
+            maxCapacity: req.body.maxCapacity,
+            location: req.body.location,
+            address: req.body.address,
+            imageUrl: req.body.imageUrl,
+            amenities: req.body.amenities,
+            overview: req.body.overview
+        };
+
+        const result = await studios.updateOne(
+            {
+                _id: new ObjectId(id),
+                "owner.email": email
+            },
+            {
+                $set: updatedData
+            }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(404).send({
+                message: "Studio not found or you are not the owner."
+            });
+        }
+
+        res.status(200).send({
+            success: true,
+            message: "Studio updated successfully!"
+        });
+
+    } catch (error) {
+        console.error("Update Studio Error:", error);
+
+        res.status(500).send({
+            message: "Failed to update studio."
+        });
+    }
+});
 // Book A Studio \\
 app.post("/bookings", async (req, res) => {
     try {
