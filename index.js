@@ -53,12 +53,6 @@ app.post("/studios", async (req, res) => {
     const result = await studios.insertOne(newStudio);
     res.send(result);
 })
-// Get a studio by ID \\
-app.get("/studios/:id", async (req, res) => {
-    const { id } = req.params;
-    const result = await studios.findOne({ _id: new ObjectId(id) })
-    res.json(result);
-})
 
 
 // Get bookings by user email \\
@@ -76,9 +70,46 @@ app.get("/bookings/my-bookings", async (req, res) => {
     } catch (error) {
         console.error("Fetch Bookings Error:", error);
 
-        res.send({message: "Failed to fetch bookings."});
+        res.send({ message: "Failed to fetch bookings." });
     }
 });
+
+// Get user listed studios
+app.get("/studios/my-studios", async (req, res) => {
+    try {
+        const { email } = req.query;
+
+        console.log("Logged-in user email:", email);
+
+
+        if (!email) {
+            return res.status(400).send({
+                message: "User email is required."
+            });
+        }
+
+        const result = await studios
+            .find({ "owner.email": email })
+            .sort({ _id: -1 })
+            .toArray();
+
+        res.status(200).send(result);
+
+    } catch (error) {
+        console.error("Fetch My Studios Error:", error);
+
+        res.status(500).send({
+            message: "Failed to fetch your studio listings."
+        });
+    }
+});
+
+// Get a studio by ID \\
+app.get("/studios/:id", async (req, res) => {
+    const { id } = req.params;
+    const result = await studios.findOne({ _id: new ObjectId(id) })
+    res.json(result);
+})
 
 // Book A Studio \\
 app.post("/bookings", async (req, res) => {
