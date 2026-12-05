@@ -152,10 +152,7 @@ app.patch("/studios/:id", async (req, res) => {
             });
         }
 
-        res.status(200).send({
-            success: true,
-            message: "Studio updated successfully!"
-        });
+        res.send(result);
 
     } catch (error) {
         console.error("Update Studio Error:", error);
@@ -165,6 +162,35 @@ app.patch("/studios/:id", async (req, res) => {
         });
     }
 });
+
+// Delete A Studio
+app.delete("/studios/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { email } = req.body;
+
+        const result = await studios.deleteOne({
+            _id: new ObjectId(id),
+            "owner.email": email,
+        });
+
+        if (result.deletedCount === 0) {
+            return res.status(404).send({
+                message: "Unable to delete the Studio.",
+            });
+        }
+
+        res.send(result);
+
+    } catch (error) {
+        console.error("Delete Studio Error:", error);
+
+        res.status(500).send({
+            message: "Failed to delete studio.",
+        });
+    }
+});
+
 // Book A Studio \\
 app.post("/bookings", async (req, res) => {
     try {
@@ -253,8 +279,4 @@ app.patch("/bookings/:id/cancel", async (req, res) => {
     }
 });
 
-
-// App listen \\
-app.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`)
-})
+export default app;
