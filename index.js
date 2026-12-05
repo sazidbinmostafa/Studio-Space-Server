@@ -128,6 +128,46 @@ app.post("/bookings", async (req, res) => {
     }
 });
 
+// Cancel a Booking \\
+app.patch("/bookings/:id/cancel", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { email } = req.body;
+
+        const result = await bookings.updateOne(
+            {
+                _id: new ObjectId(id),
+                "booker.email": email,
+                status: "Pending"
+            },
+            {
+                $set: {
+                    status: "Cancelled",
+                    cancelledAt: new Date()
+                }
+            }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(404).send({
+                message: "Booking not found or cannot be cancelled."
+            });
+        }
+
+        res.status(200).send({
+            success: true,
+            message: "Booking cancelled successfully."
+        });
+
+    } catch (error) {
+        console.error("Cancel Booking Error:", error);
+
+        res.status(500).send({
+            message: "Failed to cancel booking."
+        });
+    }
+});
+
 
 // App listen \\
 app.listen(PORT, () => {
