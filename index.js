@@ -19,7 +19,7 @@ const verifyToken = async (req, res, next) => {
     if(!token){
         return res.status(401).send({message: "Unauthorized Access!"})
     }
-    const JWKS = createRemoteJWKSet(new URL("http://localhost:3000/api/auth/jwks"))
+    const JWKS = createRemoteJWKSet(new URL("https://studio-space-bd.vercel.app/api/auth/jwks"))
 
     try{
         const {payload} = await jwtVerify(token, JWKS)
